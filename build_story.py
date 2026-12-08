@@ -352,27 +352,18 @@ BODY = f"""
     <div class="step" data-sec="why" data-step="0"><div class="card">
       <div class="label">3 · Why · Habits</div>
       <h2>First clue: the highest earners' diets slipped the most</h2>
-      <p>Put the <span class="o">lowest</span> and <span class="b">highest</span> income groups side by side. The obesity gap went from {r1(ob_gap[FIRST])} points in {FIRST} to {r1(ob_gap[LAST])} in {LAST}. The exercise gap did not close: it grew from {r1(in_gap[FIRST])} to {r1(in_gap[LAST])} points.</p>
-      <p>Diet tells a different story. Among adults earning $75,000 or more, the share eating fruit less than once a day rose from {r1(fr_hi0)}% to {r1(fr_hi1)}% (+{r1(fr_hi1 - fr_hi0)}), and for vegetables from {r1(vg_hi0)}% to {r1(vg_hi1)}% (+{r1(vg_hi1 - vg_hi0)}). That is about {r0((fr_hi1 - fr_hi0) / fr_lo_ch)} times and {r0((vg_hi1 - vg_hi0) / vg_lo_ch)} times the rise in the lowest-income group (+{r1(fr_lo_ch)} and +{r1(vg_lo_ch)}). The fruit gap shrank from {r1(fr_gap[P_FIRST])} to {r1(fr_gap[LAST])} points, much like the obesity gap.</p>
-      <p>It happened almost everywhere. From {P_FIRST} to {LAST}, low fruit intake among the highest earners rose in {fr_rose[0]} of {fr_rose[1]} states and low vegetable intake in {vg_rose[0]} of {vg_rose[1]}, while inactivity rose in only {in_rose[0]} of {in_rose[1]}.</p>
-      <p>This shows that diet and obesity changed together, not that one caused the other.</p>
+      <p>From {P_FIRST} to {LAST}, the share of <span class="b">$75,000+</span> adults eating fruit less than once a day rose from {r1(fr_hi0)}% to {r1(fr_hi1)}%, and for vegetables from {r1(vg_hi0)}% to {r1(vg_hi1)}%, about {r0((fr_hi1 - fr_hi0) / fr_lo_ch)} and {r0((vg_hi1 - vg_hi0) / vg_lo_ch)} times the rise among the <span class="o">lowest-income</span> adults. Exercise did not follow: the exercise gap grew from {r1(in_gap[FIRST])} to {r1(in_gap[LAST])} points. Diet and obesity changed together, though that does not prove one caused the other.</p>
     </div></div>
     <div class="step" data-sec="shift" data-step="0"><div class="card">
       <div class="label">4 · Why · The data</div>
       <h2>Second clue: in 2021, the income groups changed</h2>
-      <p>In 2021 the survey began asking about incomes above $100,000. In this dataset the $75,000+ group then shrank from {r1(s75_20)}% of respondents to {r1(s75_21)}%, while "income not reported" grew from {r1(snr_20)}% to {r1(snr_21)}%. The shares match the new $100,000+ answers moving into "not reported", so from 2021 on the $75,000+ group mostly covers $75,000 to $99,999.</p>
-      <p>That same year, obesity in the $75,000+ group jumped from {r1(hi20)}% to {r1(hi21)}%. Put the two groups back together and the jump almost disappears: {r1(cb20)}% in 2020, {r1(cb21)}% in 2021 and {r1(cbL)}% in {LAST}.</p>
-      <p>So part of the sudden rise, and part of the closing gap, comes from who is counted as "high income", not only from how people live.</p>
+      <p>In 2021 the survey added income answers above $100,000, and those respondents appear to have moved into "income not reported". The $75,000+ group shrank from {r1(s75_20)}% to {r1(s75_21)}% of respondents, and its obesity rate jumped from {r1(hi20)}% to {r1(hi21)}%. Combine the two groups and the jump almost disappears ({r1(cb20)}% to {r1(cb21)}%). Part of the rise comes from who counts as "high income".</p>
     </div></div>
     <div class="step" data-sec="bars" data-step="0"><div class="card">
       <div class="label">5 · Groups and habits</div>
       <h2>The groups people belong to are linked to their habits</h2>
-      <p>Income, education, age, sex and race or ethnicity are all linked to everyday habits. Pick a habit and a way to group adults: each column is one group and each row a level of the habit. Darker cells hold a larger share of the group.</p>
-      <p>In {ACT_YEAR}, {r0(none_lo)}% of adults earning under $15,000 got no leisure-time exercise and {r0(p300_lo)}% got more than 300 minutes a week. Among adults earning $75,000 or more, those shares were {r0(none_hi)}% and {r0(p300_hi)}%. The exercise gap has grown, from {r0(inact_gap_first)} points in {FIRST} to {r0(inact_gap_last)} in {LAST}.</p>
-      <p>Diet follows income less sharply. In {LAST}, {r0(veg_lo)}% of the lowest-income adults ate vegetables less than once a day, versus {r0(veg_hi)}% of the highest. For fruit the gap is small ({r0(fruit_lo)}% vs. {r0(fruit_hi)}%).</p>
-      <p>Switch the grouping to education and the same staircase appears: {r0(none_lths)}% of adults without a high school diploma got no exercise in {ACT_YEAR}, versus {r0(none_coll)}% of college graduates.</p>
-      <p>These are associations. They do not prove that income, education or any other group causes these habits, or that these habits alone explain who has obesity.</p>
-      <p><span class="hint">Use the two menus to choose a habit and a grouping, and drag the slider to change the year. For activity and weight, each column adds up to 100%. Fruit and vegetables were surveyed only in {and_list(produce_years)}; exercise minutes only in {and_list(aero_years)}.</span></p>
+      <p>Income, education, age, sex and race or ethnicity are all linked to everyday habits. In {ACT_YEAR}, {r0(none_lo)}% of adults earning under $15,000 got no leisure-time exercise, versus {r0(none_hi)}% of those earning $75,000 or more. By education it was {r0(none_lths)}% without a high school diploma versus {r0(none_coll)}% of college graduates. These are associations, not proof of cause.</p>
+      <p><span class="hint">Pick a habit and a grouping, and drag the slider to change the year. Fruit and vegetables were surveyed only in {and_list(produce_years)}; exercise minutes only in {and_list(aero_years)}.</span></p>
     </div></div>
   </div>
 
