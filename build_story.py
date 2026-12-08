@@ -132,7 +132,7 @@ rise = [nat("obes", LAST, g) - nat("obes", FIRST, g) for g in range(len(INCOME_G
 assert all(r > 0 for r in rise), "text says obesity rose in every income group"
 assert max(range(len(rise)), key=lambda g: rise[g]) == HIGH, "text says it rose fastest among the highest-income group"
 assert all(nat("obes", FIRST, g) > nat("obes", FIRST, g + 1) for g in range(HIGH)), \
-    "outro says obesity followed income in the first year"
+    "obesity followed income in the first year"
 
 # Part 2: state gaps (lowest minus highest income group)
 def state_gaps(year):
@@ -442,9 +442,6 @@ BODY = f"""
 </section>
 
 <footer class="outro">
-  <h2>The gap closed for the wrong reason</h2>
-  <p>{WORDS[n_years].capitalize()} years ago, obesity in America followed income: the less a household earned, the more likely its adults were to have obesity. That pattern has largely faded, both nationally and in most states.</p>
-  <p>But this is not a success story. Obesity rose in every income group, and fastest among higher-income adults. The poorest are no longer clearly the most obese because almost everyone else caught up. Income still matters for health, though: lower-income adults remain far less likely to exercise and less likely to eat vegetables every day.</p>
   <div class="notes">
     <b>About the data</b>
     <ul>
