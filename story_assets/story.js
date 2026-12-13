@@ -1,16 +1,6 @@
-/* story.js: browser-side code for python_story.html
- *
- * build_story.py (Python) does all data work and pastes these globals into the page
- * before this file runs:
- *   US   map shapes (us-atlas states topojson)
- *   P    P[place][year] = 6 x [percent, ci_low, ci_high] or null (obesity, lowest -> highest income)
- *   F    F[year] = {obes, inact, veg, fruit}: 6 national values or null (why chart)
- *   SHIFT SHIFT[year] = {share: 7 respondent shares, lo, hi, nr, comb obesity} (2021 chart)
- *   HEAT heatmap data: habit categories x groupings x year (Part 5)
- *   CFG  {first, last, focusState, holdMs}
- *
- * This file only draws charts, runs the scroll-triggered animations and handles clicks/sliders.
- * Sections: error box | shared helpers | TREND (Part 1) | MAP (Part 4) | WHY (Part 2) | SHIFT (Part 3) | HEAT (Part 5) | SCROLL
+/* story.js: charts for the obesity/income story (D3 v7).
+ * Data globals are inlined by build_story.py: US (state shapes), P (obesity by place/year/income,
+ * with CIs), F (national habits), SHIFT (2021 income change), HEAT (heatmap), CFG (settings).
  */
 function showError(err){
   console.error(err);
@@ -21,7 +11,6 @@ window.addEventListener("error", e => showError(e.error || e.message));
 
 (function(){
 if (typeof d3 === "undefined" || typeof topojson === "undefined") { showError(new Error("chart library did not load")); return; }
-// CFG comes from Python (build_story.py): first/last survey year, default state, ms per year
 const FIRST = CFG.first, LAST = CFG.last, HOLD = CFG.holdMs;
 const YEARS = d3.range(FIRST, LAST + 1);
 const GROUPS = ["< $15k","$15–25k","$25–35k","$35–50k","$50–75k","$75k+"];
@@ -34,7 +23,7 @@ function moveTip(e){ const w = tip.node().offsetWidth; let x = e.clientX + 14; i
 function hideTip(){ tip.style("opacity",0); }
 const val = (place, yr, gi) => { const r = (P[place]||{})[yr]; return r && r[gi] ? r[gi][0] : null; };
 
-/* =========================== TREND (Part 1) =========================== */
+// ---- Part 1: trend lines + gap bars ----
 const T = {W:900, top:{t:14,h:330}, bot:{t:412,h:130}, l:52, r:86};
 const tsvg = d3.select("#trendSvg");
 const tx = d3.scaleLinear().domain([FIRST - 0.4, LAST + 0.4]).range([T.l, T.W - T.r]);
@@ -166,7 +155,7 @@ function updateTrendHint(){
 }
 let annoOn = false;
 function anno75(on){
-  // notes on the $75k+ rise; recomputed from the selected place (national or a state)
+  // $75k+ rise annotation for the selected place
   gAnno.selectAll("*").remove(); annoOn = on;
   if (!on) return;
   const s5 = series(5).filter(p => p.v != null), s0 = series(0).filter(p => p.v != null);
@@ -204,7 +193,7 @@ function setTrendInteractive(on){
 }
 function trendEnter(){
   if (!entranceDone){
-    // 1) points pop in year by year and the lines draw  2) highlight <$15k vs $75k+ and grow the gap bars  3) note the $75k+ rise
+    // steps: draw lines, then highlight <$15k vs $75k+, then annotate the $75k+ rise
     picked = []; setTrendInteractive(false); anno75(false);
     drawTrend(true); drawBars(false);
     later(() => { picked = [0,5]; drawTrend(false); drawBars(true); }, 2500);
@@ -218,7 +207,7 @@ function trendEnter(){
 const _toggle = togglePick;
 togglePick = function(gi){ anno75(false); _toggle(gi); };
 
-/* =========================== MAP (Parts 2 and 3) =========================== */
+// ---- Part 2: state map + dot plot ----
 const msvg = d3.select("#mapSvg");
 msvg.append("defs").html(`<pattern id="nodata" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#a8a69e" stroke-width="2.2"/></pattern>`);
 const feats = topojson.feature(US, US.objects.states).features.filter(f => P[f.properties.name]);
@@ -357,7 +346,7 @@ function mapEnter(sec){
 d3.select("#mapReplay").on("click", () => playYears());
 mapLegend();
 
-/* =========================== WHY: lowest vs highest income, 2x2 small multiples =========================== */
+// ---- Part 3: habits small multiples ----
 const wsvg = d3.select("#whySvg");
 const WP = [{k:"obes", name:"Obesity"}, {k:"inact", name:"No leisure-time activity"},
             {k:"fruit", name:"Fruit less than once a day"}, {k:"veg", name:"Vegetables less than once a day"}];
@@ -392,7 +381,7 @@ function whyEnter(){
   wsvg.selectAll("g.ws circle, g.ws text").attr("opacity",0).transition().delay(900).duration(500).attr("opacity",1);
 }
 
-/* =========================== SHIFT: the 2021 income-question change =========================== */
+// ---- Part 4: 2021 income change ----
 const ssvg = d3.select("#shiftSvg");
 const SD = {l:44, r:150, W:900, top:{t:40, h:250}, bot:{t:370, h:230}};
 const SY = Object.keys(SHIFT).map(Number);
@@ -444,11 +433,11 @@ let lx = 140; OL.forEach(d => { const g = sLegend.append("g").attr("transform",`
   const t = g.append("text").attr("x",27).attr("y",0).attr("font-size",11).attr("fill","#333").text(d.name); lx += 34 + d.name.length * 5.6; });
 function shiftEnter(){}
 
-/* =========================== HEAT (Part 3): habit level x group of adults =========================== */
-// HEAT (from Python): groupings[g] = {name, cols}, cats[c] = {name, rows, years}, v[c][g][year] = rows x cols percents
+// ---- Part 5: heatmap ----
+// HEAT.v[cat][grouping][year] = rows x cols percents
 const qsvg = d3.select("#heatSvg");
 const Q = {W:900, l:230, t:52, rowH:64, pad:3};
-// orange-red ramp; a tight 10-50% domain makes differences visible
+// fixed 10-50% domain so colors mean the same thing across years
 const heatColor = d3.scaleSequential(d3.interpolateRgbBasis(["#fff5eb","#fdbe85","#f0692b","#b8360a","#5e1702"])).domain([10, 50]).clamp(true);
 qsvg.append("defs").html('<pattern id="nodataHeat" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><rect width="8" height="8" fill="#f4f4f4"/><line x1="0" y1="0" x2="0" y2="8" stroke="#e0e0e0" stroke-width="2"/></pattern>');
 const gHead = qsvg.append("g"), gRowLab = qsvg.append("g"), gCells = qsvg.append("g");
@@ -471,7 +460,7 @@ function drawHeat(dur){
   d3.select("#heatSub").text(`U.S. adults, ${heatYear}. ` + (cat.sums100 ? "Each column adds up to 100%." : "Each cell is the share of the group with this habit."));
   const ys = heatYears(), idx = ys.indexOf(heatYear);
   d3.select("#heatYear").attr("max", ys.length - 1).property("value", idx); d3.select("#heatYearOut").text(heatYear);
-  // column headers (labels may hold "|" for a line break); income columns keep the story's income colors
+  // column headers ("|" = line break)
   gHead.selectAll("text").data(grp.cols, (d,i) => heatGrp + i).join("text").attr("text-anchor","middle").attr("font-size",12.5).attr("font-weight",700)
     .attr("x", (d,i) => Q.l + i*colW + colW/2).attr("fill", (d,i) => heatGrp === "inc" ? GC[i] : "#333")
     .each(function(d){ const parts = d.split("|"), el = d3.select(this).text(null);
@@ -508,7 +497,7 @@ d3.select("#heatGrp").on("change", function(){ clearTimers(); finishHeat(); heat
 d3.select("#heatReplay").on("click", () => playHeat());
 drawHeat(0);
 
-/* =========================== SCROLL =========================== */
+// ---- scrolling ----
 let current = null;
 function activate(el){
   const sec = el.dataset.sec, step = +el.dataset.step, key = sec + step;
@@ -522,12 +511,10 @@ function activate(el){
   clearTimers(); finishHeat(); d3.select("#mapReplay").text("\u21bb Replay").property("disabled", false);
   if (trendOn) trendEnter(); else if (heatOn) heatEnter(); else if (whyOn) whyEnter(); else if (shiftOn) shiftEnter(); else mapEnter(sec);
 }
-// Pick the step whose middle is closest to the middle of the window.
-// (A scroll listener works everywhere, including inside embedded viewers.)
+// active step = the one closest to the middle of the window
 const stepEls = Array.from(document.querySelectorAll(".step"));
 function onScroll(){
   const mid = window.innerHeight / 2;
-  // wait until the story section has scrolled into view, so the entrance animation is seen
   if (stepEls[0].getBoundingClientRect().top > window.innerHeight * 0.75) return;
   let best = stepEls[0], bestD = Infinity;
   stepEls.forEach(el => { const r = el.getBoundingClientRect(); const d = Math.abs((r.top + r.bottom) / 2 - mid); if (d < bestD){ bestD = d; best = el; } });
@@ -537,6 +524,6 @@ let ticking = false;
 window.addEventListener("scroll", () => { if (!ticking){ ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(); }); } }, {passive:true});
 window.addEventListener("resize", onScroll);
 onScroll();
-// expose for testing
+// debug hook
 window.__story = {activate, state: () => ({current, picked, mapYear, mapMode, selState, heatYear})};
 })();

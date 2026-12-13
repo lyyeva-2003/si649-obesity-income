@@ -1,30 +1,11 @@
 """
-build_story.py: builds python_story.html from export.csv
-=========================================================
+Builds python_story.html from export.csv (CDC BRFSS).
 
-Run it from anywhere:
-    python build_story.py                  (reads ../export.csv, writes python_story.html next to this file)
-    python build_story.py PATH/TO/export.csv
+    python build_story.py [path/to/export.csv]
 
-How the work is split
----------------------
-* Python (this file) does all the data work: it reads export.csv with pandas, filters and
-  aggregates it, computes every number quoted in the story text, and writes one HTML file.
-* JavaScript (story_assets/story.js) runs only in the browser: it draws the charts with D3,
-  plays the scroll animations and handles clicks and sliders. A browser cannot run Python,
-  so the interactive part has to be JS.
-
-Everything the page needs (CSS, JS, the D3 / topojson libraries, map shapes and data) is pasted
-into the output, so python_story.html works offline and can be opened by double-clicking.
-
-Files used
-----------
-    story_assets/story.css                 page styles
-    story_assets/story.js                  charts, animations, interaction
-    story_assets/lib/d3.min.js             D3 v7 (ISC licence)
-    story_assets/lib/topojson-client.min.js
-    story_assets/lib/states-10m.json       US state shapes from the us-atlas package (US Census
-                                           boundaries). This is the only data NOT from export.csv.
+pandas does the data cleaning and computes the numbers used in the text; story_assets/story.js
+draws the charts with D3. CSS, JS, D3/topojson and the state shapes are all inlined, so the
+output is a single file that also works offline.
 """
 
 import json
@@ -39,9 +20,7 @@ ASSETS = HERE / "story_assets"
 CSV_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "export.csv"
 OUT_PATH = HERE / "python_story.html"
 
-# --------------------------------------------------------------------------------------------
 # 1. Settings
-# --------------------------------------------------------------------------------------------
 INCOME_GROUPS = [                      # lowest -> highest; "Data not reported" is left out
     "Less than $15,000",
     "$15,000 - $24,999",
@@ -62,9 +41,7 @@ NATIONAL_NAMES = {"National", "United States"}
 FOCUS_STATE = "Michigan"               # state shown in the dot plot by default
 HOLD_MS = 300                          # autoplay: milliseconds spent on each year
 
-# --------------------------------------------------------------------------------------------
 # 2. Load and filter export.csv
-# --------------------------------------------------------------------------------------------
 df = pd.read_csv(CSV_PATH, low_memory=False)
 df.columns = [c.strip() for c in df.columns]           # one header has a trailing space
 df = df[df["QuestionID"].isin(QUESTIONS) & df["Stratification1"].isin(INCOME_GROUPS)].copy()
@@ -95,9 +72,7 @@ est = value_table(obesity, "Data_Value")
 lo_ci = value_table(obesity, "Low_Confidence_Limit")
 hi_ci = value_table(obesity, "High_Confidence_Limit")
 
-# --------------------------------------------------------------------------------------------
 # 3. Chart data handed to the browser
-# --------------------------------------------------------------------------------------------
 # P[place][year] = 6 x [estimate, ci_low, ci_high] (or null when missing)
 P = {}
 for (place, year), row in est.iterrows():
@@ -118,14 +93,12 @@ for year in YEARS:
         s = s.reindex(range(len(INCOME_GROUPS)))
         F[int(year)][key] = None if s.isna().all() else [None if pd.isna(v) else round(float(v), 1) for v in s]
 
-# --------------------------------------------------------------------------------------------
 # 4. Every number quoted in the text
-# --------------------------------------------------------------------------------------------
 def nat(key, year, gi):
     return F[year][key][gi]
 
 
-# Part 1: the nation
+# Part 1: national trend
 nat_lo_first, nat_hi_first = nat("obes", FIRST, LOW), nat("obes", FIRST, HIGH)
 nat_lo_last, nat_hi_last = nat("obes", LAST, LOW), nat("obes", LAST, HIGH)
 rise = [nat("obes", LAST, g) - nat("obes", FIRST, g) for g in range(len(INCOME_GROUPS))]
@@ -143,7 +116,7 @@ def state_gaps(year):
         a, b = est.loc[(st, year), LOW], est.loc[(st, year), HIGH]
         if pd.isna(a) or pd.isna(b):
             continue
-        # standard errors recovered from the 95% CIs; "significant" = gap's 95% CI is above 0
+        # SEs from the 95% CIs; a gap counts as significant if its CI is above 0
         se = math.hypot((hi_ci.loc[(st, year), LOW] - lo_ci.loc[(st, year), LOW]) / 3.92,
                         (hi_ci.loc[(st, year), HIGH] - lo_ci.loc[(st, year), HIGH]) / 3.92)
         rows.append({"state": st, "gap": a - b, "sig": (a - b) - 1.96 * se > 0})
@@ -160,9 +133,8 @@ focus_first = est.loc[(FOCUS_STATE, FIRST), LOW] - est.loc[(FOCUS_STATE, FIRST),
 focus_last = est.loc[(FOCUS_STATE, LAST), LOW] - est.loc[(FOCUS_STATE, LAST), HIGH]
 
 
-# Part 3 heatmap: levels of one habit (rows) x groups of adults (columns), national.
-# BRFSS reports each measure for one grouping at a time (income OR education OR age ...),
-# so there is no income x education cross-tab; the page lets the reader switch the grouping.
+# Part 5: heatmap, habit levels (rows) x groups of adults (columns), national.
+# BRFSS only breaks each measure down by one grouping at a time, so no cross-tabs.
 raw = pd.read_csv(CSV_PATH, low_memory=False, usecols=lambda c: c.strip() in
                   {"YearStart", "LocationDesc", "QuestionID", "StratificationCategory1", "Stratification1", "Data_Value", "Sample_Size"})
 raw.columns = [c.strip() for c in raw.columns]
@@ -180,14 +152,14 @@ GROUPINGS = {   # key: (BRFSS category, [(value, label shown on the page)], menu
                                 ("NH Hawaiian/Pacific Islander", "Hawaiian|/Pacific Isl."), ("Non-Hispanic 2 or more races", "Two or|more races"),
                                 ("Non-Hispanic Other", "Other")], "Race / ethnicity"),
 }
-# each category: rows as (label, formula over the BRFSS measures); for activity and weight the rows of one column add up to 100%
+# rows: (label, formula); activity and weight columns add up to 100%
 CATS = {
     "act":   ("Physical activity (aerobic minutes a week)", ["Q047", "Q043", "Q045"],
               [("No leisure-time activity", lambda q: q["Q047"]),
                ("Some, but under 150 min", lambda q: 100 - q["Q047"] - q["Q043"]),
                ("150 to 300 min", lambda q: q["Q043"] - q["Q045"]),
                ("More than 300 min", lambda q: q["Q045"])]),
-    # one row only: "once a day or more" is just 100 minus this row and would add no information
+    # one row is enough here, the other level is just 100 minus it
     "veg":   ("Vegetables", ["Q019"], [("Vegetables less than once a day", lambda q: q["Q019"])]),
     "fruit": ("Fruit", ["Q018"], [("Fruit less than once a day", lambda q: q["Q018"])]),
     "wt":    ("Weight status", ["Q036", "Q037"],
@@ -224,7 +196,7 @@ p300_lo, p300_hi = act["inc"][ACT_YEAR][3][LOW], act["inc"][ACT_YEAR][3][HIGH]
 none_lths, none_coll = act["edu"][ACT_YEAR][0][0], act["edu"][ACT_YEAR][0][3]
 assert none_lo > none_hi and p300_lo < p300_hi and none_lths > none_coll
 
-# 2021 income-question change: share of national respondents in each income answer (obesity question)
+# share of national respondents in each income answer (from the obesity question)
 ns = raw[(raw["QuestionID"] == "Q036") & (raw["StratificationCategory1"] == "Income")].copy()
 ns["n"] = pd.to_numeric(ns["Sample_Size"].astype(str).str.replace(",", ""), errors="coerce")
 share = ns.pivot_table(index="YearStart", columns="Stratification1", values="n", aggfunc="sum")
@@ -233,7 +205,7 @@ s75_20, s75_21 = share.loc[2020, INCOME_GROUPS[HIGH]], share.loc[2021, INCOME_GR
 snr_20, snr_21 = share.loc[2020, "Data not reported"], share.loc[2021, "Data not reported"]
 assert s75_21 < s75_20 / 2 and snr_21 > snr_20 * 2, "data note says the $75k+ group shrank sharply in 2021"
 
-# Why part 1: lowest vs highest income on obesity and three habits (national), plus state counts
+# Part 3: lowest vs highest income on obesity and three habits
 def gap(key, year):
     return nat(key, year, LOW) - nat(key, year, HIGH)
 PY = [y for y in YEARS if F[y]["veg"] is not None]           # fruit/vegetable survey years
@@ -253,8 +225,8 @@ def n_rose(qid):
     return int((d > 0).sum()), len(d)
 fr_rose, vg_rose, in_rose = n_rose("Q018"), n_rose("Q019"), n_rose("Q047")
 
-# Why part 2: the 2021 income-question change. Shares of national respondents and obesity rates;
-# "$75k+ and not reported" is combined with sample-size weights to keep the same people over time.
+# Part 4: the 2021 income question change. $75k+ and "not reported" are also combined,
+# weighted by sample size, so the same people are compared across 2021.
 ob_nat = raw[(raw["QuestionID"] == "Q036") & (raw["StratificationCategory1"] == "Income")].copy()
 ob_nat["n"] = pd.to_numeric(ob_nat["Sample_Size"].astype(str).str.replace(",", ""), errors="coerce")
 SHIFT = {}
@@ -269,7 +241,7 @@ hi20, hi21 = SHIFT[2020]["hi"], SHIFT[2021]["hi"]
 cb20, cb21, cbL = SHIFT[2020]["comb"], SHIFT[2021]["comb"], SHIFT[LAST]["comb"]
 assert hi21 - hi20 > 2 * (cb21 - cb20), "text says the combined line has no 2021 jump"
 
-# Part 4: other risk factors, national
+# other habits, national
 inact_lo, inact_hi = nat("inact", LAST, LOW), nat("inact", LAST, HIGH)
 veg_lo, veg_hi = nat("veg", LAST, LOW), nat("veg", LAST, HIGH)
 fruit_lo, fruit_hi = nat("fruit", LAST, LOW), nat("fruit", LAST, HIGH)
@@ -278,7 +250,7 @@ inact_gap_last = inact_lo - inact_hi
 produce_years = HEAT["cats"]["veg"]["years"]
 aero_years = HEAT["cats"]["act"]["years"]
 
-# Data notes: lowest-income sample size (median across states, obesity question)
+# data notes: median lowest-income sample size across states
 def median_n(year):
     return obesity[(obesity["place"] != "National") & (obesity["year"] == year) & (obesity["gi"] == LOW)][
         "Sample_Size"].median()
@@ -287,9 +259,7 @@ def median_n(year):
 n_first, n_last = median_n(FIRST), median_n(LAST)
 
 
-# --------------------------------------------------------------------------------------------
 # 5. Small helpers for writing numbers as words
-# --------------------------------------------------------------------------------------------
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
 
 
@@ -302,7 +272,7 @@ def r1(x):      # one decimal, written the same way JavaScript's toFixed(1) show
 
 
 def approx(x):  # 9.5 -> "almost 10", 5.1 -> "5"
-    x = round(x, 1)                # 32.3 - 22.8 is 9.4999... in floating point, so tidy it first
+    x = round(x, 1)                # avoid 9.4999... from float subtraction
     n = r0(x)
     return f"almost {n}" if round(n - x, 1) >= 0.2 else str(n)
 
@@ -322,9 +292,7 @@ all_states_phrase = ("all 50 states and D.C." if n_states == 51 and n_low_more_f
 every_state = "every state" if n_low_more_first == len(gap_first) else f"{n_low_more_first} states"
 n_years = LAST - FIRST + 1
 
-# --------------------------------------------------------------------------------------------
 # 6. Page text (all numbers come from section 4)
-# --------------------------------------------------------------------------------------------
 BODY = f"""
 <header class="intro">
   <div class="kicker">Income &amp; Health in the U.S., {FIRST}–{LAST}</div>
@@ -380,20 +348,20 @@ BODY = f"""
         <span id="trendHint" style="color:#777"></span>
       </div>
     </div>
-    <!-- why panel: lowest vs highest income, four measures -->
+    <!-- habits panel (Part 3) -->
     <div class="panel" id="pWhy">
       <div class="ptitle">Lowest vs. highest income, year by year</div>
       <div class="legend"><span><span class="sw" style="background:#a63603"></span>Under $15,000</span><span><span class="sw" style="background:#08519c"></span>$75,000 or more</span>
         <span style="color:#777">Fruit and vegetables were surveyed only in {and_list(PY)}.</span></div>
       <svg id="whySvg" viewBox="0 0 900 600" style="width:100%;max-height:80vh"></svg>
     </div>
-    <!-- shift panel: the 2021 income-question change -->
+    <!-- 2021 income change panel (Part 4) -->
     <div class="panel" id="pShift">
       <div class="ptitle">In 2021, the income groups changed</div>
       <div class="psub">U.S. survey respondents; the dashed line marks the 2021 change to the income question</div>
       <svg id="shiftSvg" viewBox="0 0 900 640" style="width:100%;max-height:82vh"></svg>
     </div>
-    <!-- map panel (Part 4) -->
+    <!-- map panel (Part 2) -->
     <div class="panel" id="pMap">
       <div class="ptitle" id="mapTitle"></div>
       <div class="psub" id="mapSub"></div>
@@ -413,7 +381,7 @@ BODY = f"""
         <svg id="dotSvg" viewBox="0 0 900 215" style="width:100%;max-height:24vh"></svg>
       </div>
     </div>
-    <!-- heatmap panel (Part 3) -->
+    <!-- heatmap panel (Part 5) -->
     <div class="panel" id="pHeat">
       <div class="ptitle" id="heatTitle"></div>
       <div class="psub" id="heatSub"></div>
@@ -447,9 +415,7 @@ BODY = f"""
 <div id="tip"></div>
 """
 
-# --------------------------------------------------------------------------------------------
 # 7. Assemble the page
-# --------------------------------------------------------------------------------------------
 def read(name):
     return (ASSETS / name).read_text(encoding="utf-8")
 
@@ -491,9 +457,7 @@ const HEAT = {js_json(HEAT)};
 """
 OUT_PATH.write_text(html, encoding="utf-8")
 
-# --------------------------------------------------------------------------------------------
-# 8. Print the numbers so they are easy to check
-# --------------------------------------------------------------------------------------------
+# 8. Print the key numbers for checking
 print(f"wrote {OUT_PATH.name} ({len(html.encode('utf-8')):,} bytes) from {CSV_PATH.name}")
 print(f"  years {FIRST}-{LAST}, {n_states} states incl. D.C.")
 print(f"  national <$15k {nat_lo_first} -> {nat_lo_last}, $75k+ {nat_hi_first} -> {nat_hi_last}")
