@@ -51,7 +51,7 @@
   .legend .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
   .legend .sq{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:5px}
   .legend .item{cursor:pointer;user-select:none;transition:opacity .3s}
-  .legend .item.dim{opacity:.35}
+  .legend .item.dim .sw{opacity:.35}
   .controls{display:flex;gap:14px;align-items:center;font:13px var(--sans);color:#333;margin:4px 0;min-height:30px;transition:opacity .4s}
   .controls.hidden{opacity:0;pointer-events:none}
   .controls select{font:13px var(--sans);padding:3px 6px}
@@ -273,7 +273,7 @@ const gBars = gBot.append("g"), gAyB = gBot.append("g").attr("class","axis").att
 const gAxB = gBot.append("g").attr("class","axis").attr("transform",`translate(0,${T.bot.t+T.bot.h})`);
 const barZero = gBot.append("line").attr("x1",T.l).attr("x2",T.W-T.r).attr("stroke","#333");
 const barTitle = gBot.append("text").attr("x",T.l).attr("y",T.bot.t-14).attr("font-size",14).attr("font-weight",700).attr("fill","#121212");
-const barHint = gBot.append("text").attr("x",(T.l+T.W-T.r)/2).attr("y",T.bot.t+T.bot.h/2).attr("text-anchor","middle").attr("font-size",14).attr("fill","#999");
+const barHint = gBot.append("text").attr("x",(T.l+T.W-T.r)/2).attr("y",T.bot.t+T.bot.h/2).attr("text-anchor","middle").attr("font-size",14).attr("fill","#666");
 const line = d3.line().defined(d => d.v != null).x(d => tx(d.y)).y(d => ty(d.v)).curve(d3.curveMonotoneX);
 
 let trendPlace = "National", picked = [], trendInteractive = false, entranceDone = false;
@@ -503,7 +503,7 @@ states.on("mouseenter", (e,d) => {
     if (mapMode === "gap"){
       const a = val(st,mapYear,0), b = val(st,mapYear,5), g = gapOf(st,mapYear);
       showTip(g == null ? `<b>${st}, ${mapYear}</b><br>No data` :
-        `<b>${st}, ${mapYear}</b><br>Under $15k: ${a.toFixed(1)}%<br>$75k+: ${b.toFixed(1)}%<br>Gap: <b>${g>0?"+":""}${g.toFixed(1)} pts</b>` + (mapInteractive ? `<br><span style="color:#888">Click for all six groups</span>` : ""), e);
+        `<b>${st}, ${mapYear}</b><br>Under $15k: ${a.toFixed(1)}%<br>$75k+: ${b.toFixed(1)}%<br>Gap: <b>${g>0?"+":""}${g.toFixed(1)} pts</b>` + (mapInteractive ? `<br><span style="color:#666">Click for all six groups</span>` : ""), e);
     } else {
       const rk = ranking(st, mapYear);
       if (!rk || !rk.length) return showTip(`<b>${st}, ${mapYear}</b><br>No data`, e);
@@ -636,7 +636,7 @@ ssvg.append("g").selectAll("text").data(stack.filter(d => d.i !== 0 && [FIRST, 2
 ssvg.append("g").attr("class","axis").attr("transform",`translate(${SD.l},0)`).call(d3.axisLeft(sy).ticks(4).tickFormat(d => d + "%").tickSizeOuter(0));
 const lastStack = stack.filter(d => d.y === LAST);
 ssvg.append("g").selectAll("text").data(lastStack).join("text").attr("x", SD.W - SD.r + 8).attr("y", d => sy((d.y0 + d.y1)/2) + 4)
-  .attr("font-size",12).attr("font-weight",700).attr("fill", d => d.i === 5 ? GC[5] : d.i === 6 ? "#666" : "#999")
+  .attr("font-size",12).attr("font-weight",700).attr("fill", d => d.i === 5 ? GC[5] : "#666")
   .text(d => d.i === 0 ? "Under $75,000" : SNAMES[d.i]);
 // bottom: obesity rates
 const oy = d3.scaleLinear().domain([20, 40]).range([SD.bot.t + SD.bot.h, SD.bot.t]);
@@ -656,7 +656,7 @@ ssvg.append("g").selectAll("circle").data(OL.flatMap(d => SY.map(y => ({...d, y,
   .on("mouseenter", (e,d) => showTip(`<b>${d.y}</b><br>${d.name}: <b>${d.v.toFixed(1)}%</b>`, e)).on("mousemove", moveTip).on("mouseleave", hideTip);
 const oEnd = OL.map(d => ({...d, v: SHIFT[LAST][d.k]})).sort((a,b) => oy(a.v) - oy(b.v)); let oPrev = -1e9;
 oEnd.forEach(d => { d.yy = Math.max(oy(d.v), oPrev + 15); oPrev = d.yy; });
-ssvg.append("g").selectAll("text").data(oEnd).join("text").attr("x", SD.W - SD.r + 8).attr("y", d => d.yy + 4).attr("font-size",11.5).attr("font-weight",700).attr("fill", d => d.c)
+ssvg.append("g").selectAll("text").data(oEnd).join("text").attr("x", SD.W - SD.r + 8).attr("y", d => d.yy + 4).attr("font-size",11.5).attr("font-weight",700).attr("fill", d => d.k === "nr" ? "#666" : d.c)
   .text(d => `${d.v.toFixed(1)} ${d.k === "comb" ? "combined" : d.k === "hi" ? "$75k+" : d.k === "nr" ? "not reported" : "< $15k"}`);
 const bx = (sx(2020) + sx.bandwidth() + sx(2021)) / 2;
 [[SD.top.t - 6, SD.top.t + SD.top.h], [SD.bot.t, SD.bot.t + SD.bot.h]].forEach(([y1, y2]) =>
